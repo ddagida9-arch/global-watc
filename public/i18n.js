@@ -518,7 +518,11 @@ function initial(){
 }
 function start(){
   const top = document.querySelector('.top');
-  if (top) top.append(btn); else document.body.prepend(btn);
+  // NUKE AEGIS 안에 들어가 있으면(?from=nukeaegis) 언어는 NUKE AEGIS 언어 버튼이 정하므로 이 버튼은 숨깁니다.
+  let embedded = false;
+  try { embedded = window.top !== window && new URLSearchParams(location.search).get('from') === 'nukeaegis'; } catch(_) { embedded = true; }
+  if (embedded) document.documentElement.dataset.embed = 'nukeaegis';
+  else if (top) top.append(btn); else document.body.prepend(btn);
   document.body.append(pop);
   setLang(initial());
   mo.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRS});
