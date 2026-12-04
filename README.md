@@ -52,12 +52,10 @@ test/run.mjs       네트워크 없이 수집기 검증 (npm test)
 | `GDACS_MAX` | GDACS 최대 건수 (기본 200) |
 | `NEWS_FEEDS` | 뉴스 RSS 목록 `이름|URL,이름|URL` |
 
-## 자동 배포 (GitHub → Vercel)
-한 번만 연결하면 `main`에 push할 때마다 자동으로 프로덕션 배포됩니다.
-1. Vercel 대시보드 → `global-watch` 프로젝트 → **Settings → Git**
-2. **Connect Git Repository** → GitHub → `ddagida9-arch/global-watc` 선택
-3. Production Branch가 `main`인지 확인
-이후에는 `git push` 만 하면 배포됩니다 (CLI로 다시 배포할 필요 없음).
+## 자동 배포 (GitHub → Vercel) — 연결됨
+Vercel `global-watch` 프로젝트가 이 저장소의 `main` 브랜치에 연결되어 있습니다.
+`main`에 push하면 자동으로 프로덕션(https://global-watch-rho.vercel.app)에 배포되고,
+다른 브랜치·PR은 미리보기 주소로 배포됩니다. 따로 CLI로 배포할 필요가 없습니다.
 
 ## 단축키
 `Ctrl+K` 검색·명령 · `G` 2D↔3D · `R` 자동 회전 · `[` `]` `B` 패널 · `P` 재생 · `H` 히트맵 · `I` 브리핑 · `F` 관제 모드 · `T` 테마 · `1` `2` `3` 기간 · `?` 도움말
