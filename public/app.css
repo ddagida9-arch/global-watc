@@ -330,3 +330,35 @@ body[data-skin=day] .heat path{mix-blend-mode:multiply}
  body.printing .mbox.brief{box-shadow:none;border:0;max-height:none;width:100%}
  body.printing .bact,body.printing .bhead .x{display:none}
 }
+
+/* ===== v4: 내 위치 주변 · 현장 날씨 · 언어별 뉴스 ===== */
+.me{display:grid;gap:8px;margin-bottom:6px}
+.me .mebtns{display:flex;gap:6px;flex-wrap:wrap}
+.me .merow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.me select{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:28px;padding:0 6px}
+.me label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.mesum{font-size:13px;display:grid;gap:4px}
+.mesum .k{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.mesum .k b{font-family:'IBM Plex Mono',monospace;font-size:18px}
+.mesum ul{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}
+.mesum li{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:5px;cursor:pointer;min-height:28px}
+.mesum li:hover{background:var(--panel2)}
+.mesum li .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesum .num,.mesum .d{color:var(--dim);font-family:'IBM Plex Mono',monospace;font-size:12px}
+.me-ring{fill:color-mix(in srgb,#3ccf7a 8%,transparent);stroke:#3ccf7a;stroke-width:1.4;stroke-dasharray:3 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.me-dot{fill:#3ccf7a;stroke:var(--bg);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.me-halo{fill:none;stroke:#3ccf7a;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none;animation:mehalo 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes mehalo{from{transform:scale(1);opacity:.9}to{transform:scale(3);opacity:0}}
+.wx{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
+.wx .h{display:flex;align-items:center;gap:6px;font-weight:600}
+.wx .h .src{margin-left:auto;font-weight:400;font-size:11px;color:var(--dim)}
+.wx .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.wx .g div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.wx .g span{display:block;font-size:11px;color:var(--dim)}
+.wx .g b{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600}
+.wx .risk{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.wx .risk span{font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--red) 45%,transparent)}
+.wx .risk span.o{background:color-mix(in srgb,#ffb020 16%,transparent);border-color:color-mix(in srgb,#ffb020 45%,transparent)}
+.wx .note{color:var(--dim)}
+.ticker .lbadge{align-self:center;margin:0 6px;font:600 11px 'IBM Plex Mono',monospace;padding:1px 6px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+@media (prefers-reduced-motion:reduce){.me-halo{animation:none}}

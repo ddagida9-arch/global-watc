@@ -22,7 +22,7 @@ const kst = t => new Date(t).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'});
 const icon = (id, color) => `<svg class="ic"${color ? ` style="color:${color}"` : ''}><use href="#${id}"/></svg>`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const store = {get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(_) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(_) {} }};
-const PREF = Object.assign({skin:'night',pal:'std',view:'2d',spin:true,sound:false,notify:false,watchOnly:false,accent:'',colors:{}}, store.get('gw-pref', {}));
+const PREF = Object.assign({skin:'night',pal:'std',view:'2d',spin:true,sound:false,notify:false,watchOnly:false,accent:'',colors:{},me:null}, store.get('gw-pref', {}));
 if (!PREF.colors || typeof PREF.colors !== 'object') PREF.colors = {};
 const UI = Object.assign({L:true,R:true,B:true}, store.get('gw-ui', {}));
 let WATCH = store.get('gw-watch', [{id:'w-kr',name:'한반도',box:REG.한반도,min:3,on:true}]);
@@ -129,8 +129,9 @@ function drawHot(){
   });
 }
 function drawWatch(){
+  drawMe();
   const data = st.ovl.watch ? WATCH.filter(z => z.on) : [], ts = textScale();
-  gW.selectAll('path').data(data, z => z.id).join('path').attr('class','wz').attr('d', z => path(d3.geoGraticule().extent(z.box).outline()));
+  gW.selectAll('path.wz').data(data, z => z.id).join('path').attr('class','wz').attr('d', z => path(d3.geoGraticule().extent(z.box).outline()));
   gT.selectAll('text.wzl').data(data, z => z.id).join('text').attr('class','wzl').text(z => '★ ' + z.name).each(function(z){
     const lon = z.box[0][0], lat = z.box[1][1], p = proj([lon, lat]), show = p && front(lon, lat);
     this.style.display = show ? null : 'none';
@@ -244,7 +245,8 @@ function select(id, fly){
   const e = EV.find(x => x.id === String(id)); if (!e) return;
   st.sel = e.id; const c = col(e.cat), card = $('card');
   card.style.borderLeftColor = c;
-  card.innerHTML = `<button class="x" aria-label="닫기">${icon('i-close')}</button><div class="meta">${icon(CAT[e.cat][1], c)}<span style="color:${c}">${esc(CAT[e.cat][0])}</span><span class="s s${e.sev}">${SEV[e.sev]}</span><span>${esc(ago(e.t))}</span>${e.src ? `<span>출처 ${esc(e.src)}</span>` : ''}${inWatch(e) ? '<span style="color:var(--cyan)">★ 관심 지역</span>' : ''}</div><h3>${esc(e.title)}</h3><div class="meta"><span>${esc(e.place)}</span>${e.country ? `<span>${esc(e.country)}</span>` : ''}<span class="num">${e.lat.toFixed(2)}, ${e.lon.toFixed(2)}</span></div>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}<div class="meta" style="margin-top:8px"><span>${esc(kst(e.t))} KST</span>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>` : ''}<button class="mini" data-share>${icon('i-link')}이 이벤트 링크 복사</button></div>${nearHtml(e)}`;
+  card.innerHTML = `<button class="x" aria-label="닫기">${icon('i-close')}</button><div class="meta">${icon(CAT[e.cat][1], c)}<span style="color:${c}">${esc(CAT[e.cat][0])}</span><span class="s s${e.sev}">${SEV[e.sev]}</span><span>${esc(ago(e.t))}</span>${e.src ? `<span>출처 ${esc(e.src)}</span>` : ''}${inWatch(e) ? '<span style="color:var(--cyan)">★ 관심 지역</span>' : ''}</div><h3>${esc(e.title)}</h3><div class="meta"><span>${esc(e.place)}</span>${e.country ? `<span>${esc(e.country)}</span>` : ''}<span class="num">${e.lat.toFixed(2)}, ${e.lon.toFixed(2)}</span></div>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}<div class="meta" style="margin-top:8px"><span>${esc(kst(e.t))} KST</span>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>` : ''}<button class="mini" data-share>${icon('i-link')}이 이벤트 링크 복사</button></div>${nearHtml(e)}<div class="wx" id="wx"><div class="h">${icon('i-wx')}<span>현장 날씨</span></div><p class="note">불러오는 중…</p></div>`;
+  loadWx(e);
   card.classList.add('on');
   card.querySelectorAll('[data-near]').forEach(li => li.onclick = ev => { ev.stopPropagation(); select(li.dataset.near, true); });
   card.querySelector('[data-share]').onclick = async ev => { ev.stopPropagation(); toastInfo('이 이벤트 링크 복사', (await copy(shareUrl(e.id))) ? '이벤트 링크를 복사했습니다.' : shareUrl(e.id)); };
@@ -391,6 +393,8 @@ function alertNew(list){
     const z = WATCH.find(z => z.on && e.sev >= z.min && inBox(e, z.box));
     if (z){ watchHits++; toast(e, `★ ${z.name}`);
       if (PREF.notify && 'Notification' in window && Notification.permission === 'granted'){ try { new Notification(`[${z.name}] ${SEV[e.sev]} · ${CAT[e.cat][0]}`, {body:`${e.title} — ${e.place || e.country}`, tag:e.id}); } catch(_) {} }
+    } else if (nearMe(e)){ watchHits++; toast(e, `📍 내 주변 ${Math.round(meDist(e))}km`);
+      if (PREF.notify && 'Notification' in window && Notification.permission === 'granted'){ try { new Notification(`📍 ${Math.round(meDist(e))}km · ${SEV[e.sev]} · ${CAT[e.cat][0]}`, {body:`${e.title} — ${e.place || e.country}`, tag:e.id}); } catch(_) {} }
     } else if (e.sev >= 3 && st.on.has(e.cat) && !PREF.watchOnly) toast(e);
   }
   if (watchHits && PREF.sound) beep();
@@ -435,7 +439,7 @@ $('railR').onclick = e => { const b = e.target.closest('button'); if (!b) return
   if (b.dataset.s) setSev(+b.dataset.s);
   setPanel('R', true); };
 
-function render(fresh){ renderLayers(); renderList(fresh); renderStats(); drawEv(); renderRails(); }
+function render(fresh){ renderLayers(); renderList(fresh); renderStats(); drawEv(); renderRails(); renderMe(); }
 const toastBox = $('toast');
 function pushToast(d){ toastBox.prepend(d); while (toastBox.children.length > 4) toastBox.lastChild.remove(); setTimeout(() => d.remove(), 8000); }
 const toast = (e, tag) => { const d = document.createElement('div'); d.innerHTML = `<b>${tag ? esc(tag) + ' · ' : ''}${SEV[e.sev]} · ${esc(CAT[e.cat][0])}</b>${esc(e.title)} — ${esc(e.place || e.country)}`; d.onclick = () => select(e.id, true); pushToast(d); };
@@ -451,8 +455,11 @@ async function loadEvents(){
     render(fresh); renderSrc(); liveLabel(); return true;
   } catch(_) { return false; }
 }
-async function loadNews(){ try { const r = await fetch('/api/news', {cache:'no-store'}); if (!r.ok) throw 0; const j = await r.json(); if (!Array.isArray(j.items) || !j.items.length) throw 0;
-  LAST_NEWS = j.items.map(x => ({title:String(x.title || ''), src:String(x.src || ''), url:safeUrl(x.url), t:+x.t || 0, hot:!!x.hot})); renderTicker(LAST_NEWS); return true; } catch(_) { return false; } }
+const newsLang = () => (window.GW_I18N && window.GW_I18N.lang) || 'ko';
+let newsReq = 0;
+async function loadNews(){ const my = ++newsReq, lang = newsLang(); try { const r = await fetch('/api/news?lang=' + encodeURIComponent(lang), {cache:'no-store'}); if (my !== newsReq) return true; if (!r.ok) throw 0; const j = await r.json(); if (!Array.isArray(j.items) || !j.items.length) throw 0;
+  LAST_NEWS = j.items.map(x => ({title:String(x.title || ''), src:String(x.src || ''), url:safeUrl(x.url), t:+x.t || 0, hot:!!x.hot})); renderTicker(LAST_NEWS); const tl = $('tLang'); tl.hidden = false; tl.textContent = j.localOk === false ? 'GLOBAL' : lang.toUpperCase(); tl.title = j.localOk === false ? '' : lang; return true; } catch(_) { return false; } }
+addEventListener('gw-lang', () => { if (MODE !== 'sim') loadNews(); });
 
 /* ================= 뉴스 티커 (왼쪽 → 오른쪽) ================= */
 const track = $('ttrack');
@@ -649,8 +656,84 @@ function openSharedEvent(){
   setTimeout(() => select(e.id, true), 300);
 }
 
+
+/* ================= v4: 내 위치 주변 감시 ================= */
+// 기준 위치(GPS 또는 지도 중심)와 반경을 정하면 반경 안 이벤트를 요약하고, 새 이벤트를 알린다.
+const meDist = e => PREF.me ? d3.geoDistance([PREF.me.lon, PREF.me.lat], [e.lon, e.lat]) * 6371 : Infinity;
+const nearMe = e => !!(PREF.me && PREF.me.on && e.sev >= 2 && meDist(e) <= PREF.me.r);
+function drawMe(){
+  const m = PREF.me, ring = m ? [d3.geoCircle().center([m.lon, m.lat]).radius(m.r / 111.2)()] : [];
+  gW.selectAll('path.me-ring').data(ring).join('path').attr('class','me-ring').attr('d', d => path(d));
+  const pt = m && proj ? proj([m.lon, m.lat]) : null, show = pt && front(m.lon, m.lat) ? [pt] : [], rs = is3d() ? 1 : 1 / K;
+  gT.selectAll('circle.me-halo').data(show).join('circle').attr('class','me-halo').attr('cx', p => p[0]).attr('cy', p => p[1]).attr('r', 6 * rs);
+  gT.selectAll('circle.me-dot').data(show).join('circle').attr('class','me-dot').attr('cx', p => p[0]).attr('cy', p => p[1]).attr('r', 5.5 * rs);
+}
+function renderMe(){
+  const m = PREF.me, box = $('meSum'); if (!box) return;
+  $('meR').value = String(m?.r || 500); $('meOn').checked = !!m?.on;
+  if (!m){ box.innerHTML = '<p class="note">위치를 설정하면 주변 이벤트를 알려드립니다</p>'; return; }
+  const list = vis().map(e => [e, meDist(e)]).filter(x => x[1] <= m.r).sort((a, b) => b[0].sev - a[0].sev || a[1] - b[1]);
+  const n4 = list.filter(x => x[0].sev === 4).length, n3 = list.filter(x => x[0].sev === 3).length;
+  box.innerHTML = `<div class="mesum"><div class="k"><span>${esc(m.label || '내 위치')}</span><span class="num">${m.lat.toFixed(2)}, ${m.lon.toFixed(2)}</span></div>`
+    + `<div class="k"><b>${list.length}</b><span>건</span><span class="s s4">심각</span><span class="num">${n4}</span><span class="s s3">경계</span><span class="num">${n3}</span></div>`
+    + (list.length ? `<ul>${list.slice(0, 5).map(([e, d]) => `<li data-me="${esc(e.id)}">${icon(CAT[e.cat][1], col(e.cat))}<span class="t">${esc(e.title)}</span><span class="s s${e.sev}">${SEV[e.sev]}</span><span class="d">${Math.round(d)}km</span></li>`).join('')}</ul>` : '<p class="note">반경 안 이벤트가 없습니다</p>') + '</div>';
+}
+function setMe(lat, lon, label){
+  PREF.me = {lat:+lat.toFixed(4), lon:+lon.toFixed(4), r:+$('meR').value || 500, on:PREF.me ? PREF.me.on : true, label};
+  savePref(); renderMe(); drawMe(); flyTo(lon, lat);
+  toastInfo('내 위치 주변', `${label} · ${PREF.me.r}km`);
+}
+$('meFind').onclick = () => {
+  if (!navigator.geolocation){ toastInfo('내 위치 주변', '위치를 가져오지 못했습니다. 지도 중심으로 설정할 수 있습니다.'); return; }
+  $('meFind').disabled = true;
+  navigator.geolocation.getCurrentPosition(p => { $('meFind').disabled = false; setMe(p.coords.latitude, p.coords.longitude, '내 위치'); },
+    () => { $('meFind').disabled = false; toastInfo('내 위치 주변', '위치를 가져오지 못했습니다. 지도 중심으로 설정할 수 있습니다.'); }, {timeout:10000, maximumAge:600000});
+};
+$('meCenter').onclick = () => {
+  let c;
+  if (is3d()) c = [-rot[0], -rot[1]];
+  else { const t = d3.zoomTransform(svg.node()); c = proj.invert(t.invert([W / 2, H / 2])); }
+  if (!c || !isFinite(c[0])) return;
+  setMe(clamp(c[1], -85, 85), ((c[0] + 540) % 360) - 180, '지도 중심');
+};
+$('meR').onchange = e => { if (!PREF.me) return; PREF.me.r = +e.target.value; savePref(); renderMe(); drawMe(); };
+$('meOn').onchange = e => { if (!PREF.me){ e.target.checked = false; toastInfo('내 위치 주변', '위치를 설정하면 주변 이벤트를 알려드립니다'); return; } PREF.me.on = e.target.checked; savePref(); };
+$('meSum').onclick = e => { const li = e.target.closest('[data-me]'); if (li) select(li.dataset.me, true); };
+
+/* ================= v4: 현장 날씨 (Open-Meteo, 키 불필요) ================= */
+// 산불·폭풍·홍수 대응에 필요한 바람·습도·강수를 보여 주고, 위험 신호를 짚어 준다.
+const WX = new Map();
+const WMO = c => c === 0 ? '맑음' : c <= 2 ? '구름 조금' : c === 3 ? '흐림' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈' : '뇌우';
+async function loadWx(e){
+  const key = e.lat.toFixed(1) + ',' + e.lon.toFixed(1);
+  let w = WX.get(key);
+  if (!w || Date.now() - w.at > 15 * 60e3){
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${e.lat.toFixed(3)}&longitude=${e.lon.toFixed(3)}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&daily=precipitation_sum,wind_gusts_10m_max&forecast_days=3&timezone=auto&wind_speed_unit=kmh`;
+      const r = await fetch(u); if (!r.ok) throw 0; const j = await r.json(); if (!j.current) throw 0;
+      w = {at:Date.now(), c:j.current, gmax:Math.max(...(j.daily?.wind_gusts_10m_max || [0]).map(Number).filter(isFinite)), psum:(j.daily?.precipitation_sum || []).reduce((a, b) => a + (+b || 0), 0)};
+      WX.set(key, w);
+    } catch(_) { w = null; }
+  }
+  const box = $('wx'); if (!box || st.sel !== e.id) return;
+  const head = `<div class="h">${icon('i-wx')}<span>현장 날씨</span><span class="src">Open-Meteo</span></div>`;
+  if (!w){ box.innerHTML = head + '<p class="note">날씨 정보를 불러오지 못했습니다</p>'; return; }
+  const c = w.c, n = v => isFinite(+v) ? Math.round(+v) : '–', risk = [];
+  if (e.cat === 'fire' && c.relative_humidity_2m < 30 && c.wind_gusts_10m >= 30) risk.push(['', '산불 확산 위험 높음']);
+  else if (e.cat === 'fire' && (c.relative_humidity_2m < 40 || c.wind_gusts_10m >= 30)) risk.push(['o', '산불 확산 주의']);
+  if (w.psum >= 50) risk.push([w.psum >= 100 ? '' : 'o', '추가 강우 주의']);
+  if (w.gmax >= 90) risk.push(['', '강풍 위험']); else if (w.gmax >= 60) risk.push(['o', '강풍 주의']);
+  box.innerHTML = head + `<div class="g">`
+    + `<div><span>${esc(WMO(+c.weather_code))}</span><b>${n(c.temperature_2m)}°C</b></div>`
+    + `<div><span>습도</span><b>${n(c.relative_humidity_2m)}%</b></div>`
+    + `<div><span>풍속</span><b>${n(c.wind_speed_10m)}</b><small> km/h</small></div>`
+    + `<div><span>돌풍</span><b>${n(c.wind_gusts_10m)}</b><small> km/h</small></div>`
+    + `</div><div class="g" style="grid-template-columns:1fr 1fr"><div><span>3일 최대 돌풍</span><b>${n(w.gmax)}</b><small> km/h</small></div><div><span>3일 강수 합계</span><b>${n(w.psum)}</b><small> mm</small></div></div>`
+    + (risk.length ? `<div class="risk">${risk.map(([k, t]) => `<span class="${k}">${t}</span>`).join('')}</div>` : '');
+}
+
 /* ================= 시작 ================= */
-applySkin(); renderOvl(); renderWatch(); setSev(st.minSev);
+applySkin(); renderOvl(); renderWatch(); renderMe(); setSev(st.minSev);
 document.querySelectorAll('.top .seg:not(.view) button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === st.range));
 $('bSpin').setAttribute('aria-pressed', PREF.spin);
 updNight();

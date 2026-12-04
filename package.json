@@ -1,6 +1,6 @@
 {
   "name": "global-watch",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "GLOBAL WATCH 글로벌 재난·안보 종합관제 대시보드 (Vercel)",
   "type": "module",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "node dev-server.mjs",
-    "test": "node test/run.mjs"
+    "test": "node test/run.mjs && node test/v4.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

@@ -35,6 +35,8 @@
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M2.5 6 9 3l6 3 6.5-3v15L15 21l-6-3-6.5 3zM9 3v15M15 6v15"/></symbol>
   <symbol id="i-spin" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5v4.8h-4.8"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 6 6"/></symbol>
+  <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></symbol>
+  <symbol id="i-wx" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 18.6 11 3.5 3.5 0 0 1 17.5 18z"/><path d="M9 21l1-2M13 21l1-2"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2.5H4zM10 21h4"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 1 0 0 19c1.5 0 2-1 2-2s-1-1.8-1-3 1-2 2.3-2H18a3.5 3.5 0 0 0 3.5-3.6C21.5 6.4 17.3 2.5 12 2.5z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="6.8" r="1.2"/><circle cx="15" cy="7" r="1.2"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
@@ -131,6 +133,19 @@
     <label><input type="checkbox" id="wNotify"> 브라우저 알림</label>
   </div>
 
+  <h2><svg class="ic"><use href="#i-me"/></svg>내 위치 주변</h2>
+  <div class="me" id="me">
+    <div class="mebtns">
+      <button class="mini" id="meFind"><svg class="ic"><use href="#i-me"/></svg>내 위치 찾기</button>
+      <button class="mini" id="meCenter" title="지금 보고 있는 지도 중심을 기준 위치로 씁니다"><svg class="ic"><use href="#i-pin"/></svg>지도 중심으로</button>
+    </div>
+    <div class="merow"><span>반경</span>
+      <select id="meR" aria-label="반경"><option value="300">300km</option><option value="500">500km</option><option value="1000">1000km</option><option value="2000">2000km</option></select>
+      <label><input type="checkbox" id="meOn"> 주변 새 이벤트 알림</label>
+    </div>
+    <div id="meSum"><p class="note">위치를 설정하면 주변 이벤트를 알려드립니다</p></div>
+  </div>
+
   <h2><svg class="ic"><use href="#i-db"/></svg>자동 수집 상태</h2>
   <div class="status" id="status"><p class="note">불러오는 중…</p></div>
   <ul id="srcs"></ul>
@@ -201,7 +216,7 @@
 </div>
 
 <div class="ticker" id="ticker">
-  <div class="tlab"><svg class="ic"><use href="#i-news"/></svg><span>실시간 뉴스</span><small class="num" id="tUpd"></small></div>
+  <div class="tlab"><svg class="ic"><use href="#i-news"/></svg><span>실시간 뉴스</span><small class="num" id="tUpd"></small></div><span class="lbadge" id="tLang" hidden></span>
   <div class="tview"><div class="ttrack" id="ttrack"></div></div>
   <button class="tpause" id="tpause" aria-label="뉴스 흐름 일시정지" aria-pressed="false">❚❚</button>
 </div>
@@ -246,6 +261,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <script src="i18n-v3.js"></script>
+<script src="i18n-v4.js"></script>
 <script src="i18n.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/ddagida9-arch/global-watc@69b985ee361f6f9474ad9fd72ac8bc1fc4c7b218/public/i18n.js';document.head.append(s)"></script>
 <script src="app.js"></script>
 </body>

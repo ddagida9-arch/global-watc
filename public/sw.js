@@ -1,6 +1,6 @@
 // GLOBAL WATCH 서비스 워커: 화면 파일은 네트워크 우선(오프라인이면 캐시), /api는 네트워크 우선(실패 시 마지막 응답)
-const VER = 'gw-v3.0.0';
-const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/i18n.js', '/i18n-v3.js', '/countries-110m.json', '/icon.svg', '/manifest.webmanifest'];
+const VER = 'gw-v4.0.0';
+const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/i18n.js', '/i18n-v3.js', '/i18n-v4.js', '/countries-110m.json', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
