@@ -6,6 +6,9 @@
 <title>GLOBAL WATCH 종합관제</title>
 <meta name="description" content="지진·태풍·홍수·산불·화산·감염병·분쟁 등 전 세계 재난·안보 이벤트와 뉴스를 2D 지도와 3D 지구본으로 한 화면에서 보는 종합관제 대시보드">
 <meta name="theme-color" content="#070d17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23070d17' stroke='%2338d3e8' stroke-width='2'/%3E%3Cellipse cx='16' cy='16' rx='6' ry='14' fill='none' stroke='%2338d3e8' stroke-width='1.5'/%3E%3Cpath d='M2 16h28' stroke='%2338d3e8' stroke-width='1.5'/%3E%3Ccircle cx='22' cy='10' r='3.5' fill='%23ff3b47'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -47,6 +50,11 @@
   <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="18" rx="2"/><path d="M9 3.5V2.5h6v1M8.5 9h7M8.5 13h7M8.5 17h4"/></symbol>
+  <symbol id="i-heat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" opacity=".35"/><circle cx="12" cy="12" r="5.5" opacity=".65"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11.5l3 3 3-3M10.5 18.5h3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M18 3.5v2M17 4.5h2"/><path d="m13 7 4 4"/></symbol>
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M7.5 8h6M7.5 12h6M7.5 16h4"/></symbol>
  </defs>
 </svg>
@@ -67,25 +75,30 @@
     <button class="tb" id="bSpin" title="지구본 자동 회전 (R)" aria-pressed="true"><svg class="ic"><use href="#i-spin"/></svg></button>
     <button class="tb" id="bCmd" title="검색·명령 (Ctrl+K 또는 /)"><svg class="ic"><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
     <button class="tb" id="bTheme" title="화면 테마·색상" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-palette"/></svg></button>
+    <button class="tb" id="bBrief" title="상황 브리핑: 현재 조건의 자동 요약 (I)"><svg class="ic"><use href="#i-brief"/></svg></button>
     <button class="tb" id="bExport" title="데이터 내보내기·링크 복사" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-download"/></svg></button>
     <button class="tb" id="bKiosk" title="관제 모드: 전체 화면 + 지역 자동 순환 (F)"><svg class="ic"><use href="#i-expand"/></svg></button>
     <button class="tb" id="bHelp" title="단축키 도움말 (?)"><svg class="ic"><use href="#i-help"/></svg></button>
+    <button class="tb" id="bInstall" title="이 대시보드를 앱으로 설치" hidden><svg class="ic"><use href="#i-install"/></svg></button>
   </div>
   <button class="live" id="live" aria-pressed="true">● 실시간 수신</button>
 </header>
 
-<div class="pop" id="popTheme" hidden>
+<div class="pop wide" id="popTheme" hidden>
   <h4>화면 테마</h4>
   <div class="skins">
     <button data-skin="night"><i style="background:#070d17;border-color:#38d3e8"></i>야간 관제</button>
     <button data-skin="day"><i style="background:#eef2f7;border-color:#0b7f95"></i>주간</button>
     <button data-skin="contrast"><i style="background:#000;border-color:#ffd400"></i>고대비</button>
   </div>
+  <h4>강조 색상</h4>
+  <div class="accents" id="accents"></div>
   <h4>이벤트 색상</h4>
-  <div class="skins">
+  <div class="skins two">
     <button data-pal="std">표준</button>
     <button data-pal="cb">색각 친화</button>
   </div>
+  <h4 class="hrow">레이어 색상<button class="mini" id="palGen" title="강조 색상을 기준으로 어울리는 레이어 색상을 자동으로 만듭니다"><svg class="ic"><use href="#i-wand"/></svg>자동 생성</button><button class="mini" id="palReset">초기화</button></h4>
   <div class="swatches" id="swatches"></div>
 </div>
 <div class="pop" id="popExport" hidden>
@@ -150,6 +163,8 @@
   <div class="card" id="card" aria-live="polite"></div>
   <div class="tip" id="tip"></div>
   <div class="sample" id="mode">불러오는 중</div>
+  <nav class="rail railL" id="railL" aria-label="빠른 레이어 전환"></nav>
+  <nav class="rail railR" id="railR" aria-label="빠른 피드 열기"></nav>
   <button class="tg tgL" id="tgL" aria-controls="left" aria-expanded="true" title="왼쪽 패널 접기/펼치기 ( [ )">◀</button>
   <button class="tg tgR" id="tgR" aria-controls="right" aria-expanded="true" title="오른쪽 패널 접기/펼치기 ( ] )">▶</button>
   <button class="tg tgB" id="tgB" aria-controls="drawer" aria-expanded="true" title="하단 분석 패널 접기/펼치기 ( B )"><span>▼</span>분석 패널</button>
@@ -208,6 +223,8 @@
       <dt><kbd>R</kbd></dt><dd>지구본 자동 회전</dd>
       <dt><kbd>[</kbd> <kbd>]</kbd> <kbd>B</kbd></dt><dd>왼쪽 / 오른쪽 / 하단 패널</dd>
       <dt><kbd>P</kbd></dt><dd>시간 재생</dd>
+      <dt><kbd>H</kbd></dt><dd>밀도 히트맵 켜기/끄기</dd>
+      <dt><kbd>I</kbd></dt><dd>상황 브리핑 열기</dd>
       <dt><kbd>F</kbd></dt><dd>관제 모드 (전체 화면 + 지역 순환)</dd>
       <dt><kbd>T</kbd></dt><dd>테마 바꾸기</dd>
       <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>기간 24시간 / 7일 / 30일</dd>
@@ -217,10 +234,18 @@
     <button class="btn" data-close>닫기</button>
   </div>
 </div>
+<div class="modal" id="brief" hidden>
+  <div class="mbox brief" role="dialog" aria-labelledby="briefH">
+    <div class="bhead"><h3 id="briefH"><svg class="ic"><use href="#i-brief"/></svg>상황 브리핑</h3><span class="note" id="briefAt"></span><button class="x" data-close aria-label="닫기"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div id="briefBody"></div>
+    <div class="bact"><button class="btn" id="briefCopy"><svg class="ic"><use href="#i-link"/></svg>브리핑 복사</button><button class="btn ghost" id="briefPrint">인쇄</button><span class="note" id="briefMsg"></span></div>
+  </div>
+</div>
 <div class="toast" id="toast" aria-live="assertive"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="i18n-v3.js"></script>
 <script src="i18n.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/ddagida9-arch/global-watc@96e753653ad9418791e9b2c4ae436367966230ba/public/i18n.js';document.head.append(s)"></script>
 <script src="app.js"></script>
 </body>

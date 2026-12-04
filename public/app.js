@@ -22,14 +22,16 @@ const kst = t => new Date(t).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'});
 const icon = (id, color) => `<svg class="ic"${color ? ` style="color:${color}"` : ''}><use href="#${id}"/></svg>`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const store = {get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(_) { return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(_) {} }};
-const PREF = Object.assign({skin:'night',pal:'std',view:'2d',spin:true,sound:false,notify:false,watchOnly:false}, store.get('gw-pref', {}));
+const PREF = Object.assign({skin:'night',pal:'std',view:'2d',spin:true,sound:false,notify:false,watchOnly:false,accent:'',colors:{}}, store.get('gw-pref', {}));
+if (!PREF.colors || typeof PREF.colors !== 'object') PREF.colors = {};
 const UI = Object.assign({L:true,R:true,B:true}, store.get('gw-ui', {}));
 let WATCH = store.get('gw-watch', [{id:'w-kr',name:'한반도',box:REG.한반도,min:3,on:true}]);
 const savePref = () => store.set('gw-pref', PREF), saveWatch = () => store.set('gw-watch', WATCH);
-const col = c => PAL[PREF.pal][c] || '#999';
+const HEX = /^#[0-9a-f]{6}$/i;
+const col = c => (HEX.test(PREF.colors[c] || '') && PREF.colors[c]) || PAL[PREF.pal][c] || '#999';
 
 let EV = [], MODE = 'loading', SRC = [], uid = 0, LAST_NEWS = [];
-const st = {range:7, on:new Set(Object.keys(CAT)), ovl:{hot:true,sanc:true,night:true,watch:true}, minSev:1, q:'', live:true, sel:null, replay:null};
+const st = {range:7, on:new Set(Object.keys(CAT)), ovl:{hot:true,sanc:true,night:true,watch:true,heat:false}, minSev:1, q:'', live:true, sel:null, replay:null};
 // URL로 공유된 상태 읽기 (?view=3d&range=30&layers=eq,fire&sev=3)
 try { const u = new URLSearchParams(location.search);
   if (u.get('view')) PREF.view = u.get('view') === '3d' ? '3d' : '2d';
@@ -45,12 +47,34 @@ const vis = () => { const end = tEnd(), start = Date.now() - st.range * 864e5; r
 const feedRows = () => { const q = st.q.trim().toLowerCase(); return vis().filter(e => e.sev >= st.minSev && (!PREF.watchOnly || inWatch(e)) && (!q || (e.title + e.place + e.country + CAT[e.cat][0] + e.src).toLowerCase().includes(q))).sort((a, b) => b.t - a.t); };
 const norm = x => ({id:String(x.id ?? 'u' + (++uid)), cat:CAT[x.cat] ? x.cat : 'industrial', sev:clamp(Math.round(+x.sev || 1), 1, 4), lat:+x.lat, lon:+x.lon, t:typeof x.t === 'number' ? x.t : (Date.parse(x.t) || Date.now()), title:String(x.title || CAT[x.cat]?.[0] || '이벤트'), place:String(x.place || ''), country:String(x.country || ''), desc:String(x.desc || ''), src:String(x.src || ''), url:safeUrl(x.url)});
 
+/* ================= 테마 · 색상 스튜디오 ================= */
+const ACCENTS = ['#38d3e8','#3ccf7a','#8b7bff','#ffb020','#ff5fa2','#5b8cff'];
+// HSL → HEX
+const hsl = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+const hueOf = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+// 강조색에서 출발해 황금각(137.5°)으로 색상을 벌려 12개 레이어 색을 만든다. 테마 밝기에 맞춰 채도·명도 조절
+let genSeed = 0;
+function genPalette(){
+  const base = hueOf(HEX.test(PREF.accent || '') ? PREF.accent : getComputedStyle(document.body).getPropertyValue('--cyan').trim() || '#38d3e8') + genSeed * 23;
+  const day = PREF.skin === 'day', out = {};
+  // 위험도 높은 유형(무력충돌·공습)은 붉은 계열을 유지해 의미가 흐려지지 않게 한다
+  const fixed = {conflict:[355, 85, day ? 46 : 58], attack:[22, 92, day ? 46 : 56]};
+  Object.keys(CAT).filter(k => !fixed[k]).forEach((k, i) => { let h = (base + i * 137.508) % 360; if (h > 340 || h < 15) h = (h + 40) % 360; out[k] = hsl(h, day ? 70 : 78, day ? 42 + (i % 3) * 4 : 58 + (i % 3) * 6); });
+  for (const k in fixed) out[k] = hsl(...fixed[k]);
+  genSeed++; return out;
+}
+function setColors(c){ PREF.colors = c; savePref(); applySkin(); gE.selectAll('*').remove(); render(); }
+
 /* ================= 테마 ================= */
 function applySkin(){
   document.body.dataset.skin = PREF.skin;
   document.querySelectorAll('[data-skin]').forEach(b => b.tagName === 'BUTTON' && b.setAttribute('aria-pressed', b.dataset.skin === PREF.skin));
   document.querySelectorAll('[data-pal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pal === PREF.pal));
-  $('swatches').innerHTML = Object.keys(CAT).map(k => `<span title="${CAT[k][0]}">${icon(CAT[k][1], col(k))}</span>`).join('');
+  if (HEX.test(PREF.accent || '')) document.body.style.setProperty('--cyan', PREF.accent); else document.body.style.removeProperty('--cyan');
+  $('accents').innerHTML = ACCENTS.map(a => `<button class="acc" data-acc="${a}" style="--c:${a}" aria-pressed="${PREF.accent === a}" title="${a}"></button>`).join('')
+    + `<label class="acc custom" title="직접 선택" style="--c:${HEX.test(PREF.accent || '') ? PREF.accent : '#888888'}"><input type="color" id="accPick" value="${HEX.test(PREF.accent || '') ? PREF.accent : '#38d3e8'}" aria-label="직접 선택"></label>`
+    + `<button class="acc none" data-acc="" aria-pressed="${!PREF.accent}" title="초기화">×</button>`;
+  $('swatches').innerHTML = Object.keys(CAT).map(k => `<label title="${CAT[k][0]} · 눌러서 색상 바꾸기">${icon(CAT[k][1], col(k))}<input type="color" data-k="${k}" value="${col(k)}" aria-label="${CAT[k][0]}"></label>`).join('');
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#070d17';
 }
 
@@ -63,13 +87,14 @@ function setPanel(k, open){ UI[k] = open;
   $('left').inert = !UI.L; $('right').inert = !UI.R; drawer.inert = !UI.B;
   if (!document.body.classList.contains('kiosk')) store.set('gw-ui', UI);
   if (k === 'B' && open) setTimeout(() => { drawTL(); drawHist(); }, 450);
+  if (typeof renderRails === 'function' && EV) renderRails();
 }
 ['L','R','B'].forEach(k => { setPanel(k, UI[k]); $('tg' + k).onclick = e => { e.stopPropagation(); setPanel(k, !UI[k]); }; });
 
 /* ================= 지도 (2D / 3D) ================= */
 const svg = d3.select('#map'), defs = svg.append('defs'), root = svg.append('g');
 defs.html('<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--land)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hatch)" stroke-width="2"/></pattern>');
-const gS = root.append('path').attr('class','sphere'), gG = root.append('path').attr('class','grat'), gL = root.append('g'), gN = root.append('path').attr('class','night'),
+const gS = root.append('path').attr('class','sphere'), gG = root.append('path').attr('class','grat'), gL = root.append('g'), gN = root.append('path').attr('class','night'), gHeat = root.append('g').attr('class','heat'),
       gW = root.append('g'), gH = root.append('g'), gE = root.append('g'), gT = root.append('g');
 const GRAT = d3.geoGraticule10(), path = d3.geoPath();
 let proj, W = 0, H = 0, K = 1, rot = [-127, -28], g3 = 1, land = null, nightGeo = null;
@@ -91,7 +116,7 @@ function redraw(){
   gS.attr('d', path({type:'Sphere'})); gG.attr('d', path(GRAT));
   if (land) gL.selectAll('path').attr('d', path);
   gN.attr('d', st.ovl.night ? path(nightGeo) : null);
-  drawHot(); drawWatch(); placeEv();
+  drawHot(); drawWatch(); placeEv(); drawHeat();
 }
 function drawHot(){
   const data = st.ovl.hot ? HSGEO : [];
@@ -112,6 +137,20 @@ function drawWatch(){
     if (show) d3.select(this).attr('x', p[0] + 4 * ts).attr('y', p[1] - 5 * ts).style('font-size', 11 * ts + 'px').style('stroke-width', 3 * ts + 'px');
   });
 }
+// 밀도 히트맵: 보이는 이벤트를 심각도 가중치로 커널 밀도 추정 → 등치선. 회전 중에는 120ms마다 한 번만 계산
+let heatT = 0, heatQ = 0;
+function drawHeat(){
+  if (!st.ovl.heat || !proj || !W){ gHeat.selectAll('*').remove(); return; }
+  const now = performance.now();
+  if (now - heatT < 120){ clearTimeout(heatQ); heatQ = setTimeout(drawHeat, 130); return; }
+  heatT = now;
+  const pts = [];
+  for (const e of vis()) if (front(e.lon, e.lat)){ const p = proj([e.lon, e.lat]); if (p) pts.push([p[0], p[1], W8[e.sev]]); }
+  const bw = clamp(Math.min(W, H) / (is3d() ? 30 : 26) * (is3d() ? Math.sqrt(g3) : 1), 10, 44);
+  const cs = d3.contourDensity().x(p => p[0]).y(p => p[1]).weight(p => p[2]).size([W, H]).bandwidth(bw).cellSize(4).thresholds(9)(pts);
+  const mx = d3.max(cs, c => c.value) || 1, color = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, mx]);
+  gHeat.selectAll('path').data(cs.slice(1)).join('path').attr('d', d3.geoPath()).attr('fill', c => color(c.value)).attr('fill-opacity', (c, i) => Math.min(.75, .18 + .07 * i));
+}
 function drawEv(){
   const d = vis().sort((a, b) => a.sev - b.sev);
   const sel = gE.selectAll('g.e').data(d, e => e.id);
@@ -124,7 +163,7 @@ function drawEv(){
       .on('mouseleave', hideTip).on('click', ev => { ev.stopPropagation(); select(e.id, false); });
   });
   gE.selectAll('g.e').order();
-  placeEv();
+  placeEv(); drawHeat();
 }
 function placeEv(){
   const rs = rScale();
@@ -192,12 +231,23 @@ d3.timer((() => { let prev = 0; return el => { const dt = el - prev; prev = el;
 }; })());
 
 /* ================= 상세 카드 ================= */
+// 선택한 이벤트 주변 500km 안의 다른 이벤트 (보이는 조건 기준, 가까운 순)
+function nearby(e, km = 500){
+  return vis().filter(x => x.id !== e.id).map(x => [x, d3.geoDistance([e.lon, e.lat], [x.lon, x.lat]) * 6371]).filter(x => x[1] <= km).sort((a, b) => a[1] - b[1]);
+}
+function nearHtml(e){
+  const n = nearby(e);
+  if (!n.length) return `<p class="near none">주변 500km 이내에 다른 이벤트가 없습니다</p>`;
+  return `<div class="near"><b>주변 500km 이내 이벤트</b> <span class="num">${n.length}건</span><ul>${n.slice(0, 5).map(([x, d]) => `<li data-near="${esc(x.id)}">${icon(CAT[x.cat][1], col(x.cat))}<span>${esc(x.title)}</span><span class="s s${x.sev}">${SEV[x.sev]}</span><span class="num">${Math.round(d)}km</span></li>`).join('')}</ul></div>`;
+}
 function select(id, fly){
   const e = EV.find(x => x.id === String(id)); if (!e) return;
   st.sel = e.id; const c = col(e.cat), card = $('card');
   card.style.borderLeftColor = c;
-  card.innerHTML = `<button class="x" aria-label="닫기">${icon('i-close')}</button><div class="meta">${icon(CAT[e.cat][1], c)}<span style="color:${c}">${esc(CAT[e.cat][0])}</span><span class="s s${e.sev}">${SEV[e.sev]}</span><span>${esc(ago(e.t))}</span>${e.src ? `<span>출처 ${esc(e.src)}</span>` : ''}${inWatch(e) ? '<span style="color:var(--cyan)">★ 관심 지역</span>' : ''}</div><h3>${esc(e.title)}</h3><div class="meta"><span>${esc(e.place)}</span>${e.country ? `<span>${esc(e.country)}</span>` : ''}<span class="num">${e.lat.toFixed(2)}, ${e.lon.toFixed(2)}</span></div>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}<div class="meta" style="margin-top:8px"><span>${esc(kst(e.t))} KST</span>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>` : ''}</div>`;
+  card.innerHTML = `<button class="x" aria-label="닫기">${icon('i-close')}</button><div class="meta">${icon(CAT[e.cat][1], c)}<span style="color:${c}">${esc(CAT[e.cat][0])}</span><span class="s s${e.sev}">${SEV[e.sev]}</span><span>${esc(ago(e.t))}</span>${e.src ? `<span>출처 ${esc(e.src)}</span>` : ''}${inWatch(e) ? '<span style="color:var(--cyan)">★ 관심 지역</span>' : ''}</div><h3>${esc(e.title)}</h3><div class="meta"><span>${esc(e.place)}</span>${e.country ? `<span>${esc(e.country)}</span>` : ''}<span class="num">${e.lat.toFixed(2)}, ${e.lon.toFixed(2)}</span></div>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}<div class="meta" style="margin-top:8px"><span>${esc(kst(e.t))} KST</span>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>` : ''}<button class="mini" data-share>${icon('i-link')}이 이벤트 링크 복사</button></div>${nearHtml(e)}`;
   card.classList.add('on');
+  card.querySelectorAll('[data-near]').forEach(li => li.onclick = ev => { ev.stopPropagation(); select(li.dataset.near, true); });
+  card.querySelector('[data-share]').onclick = async ev => { ev.stopPropagation(); toastInfo('이 이벤트 링크 복사', (await copy(shareUrl(e.id))) ? '이벤트 링크를 복사했습니다.' : shareUrl(e.id)); };
   card.querySelector('.x').onclick = ev => { ev.stopPropagation(); card.classList.remove('on'); st.sel = null; renderList(); placeEv(); };
   if (fly) flyTo(e.lon, e.lat);
   renderList(); placeEv();
@@ -206,9 +256,10 @@ function select(id, fly){
 /* ================= 패널 내용 ================= */
 $('regs').innerHTML = Object.keys(REG).map(k => `<button data-k="${k}">${k}</button>`).join('');
 $('regs').onclick = e => { const k = e.target.dataset.k; if (k) goReg(k); };
-const OV = [['hot','분쟁 핫스팟','i-conflict'],['sanc','국제 제재 대상국','i-layers'],['night','주야 경계선','i-drought'],['watch','관심 지역 표시','i-bell']];
+const OV = [['hot','분쟁 핫스팟','i-conflict'],['sanc','국제 제재 대상국','i-layers'],['night','주야 경계선','i-drought'],['watch','관심 지역 표시','i-bell'],['heat','밀도 히트맵','i-heat']];
+const toggleOvl = k => { st.ovl[k] = !st.ovl[k]; renderOvl(); if (k === 'sanc') gL.selectAll('path').classed('sanc', d => st.ovl.sanc && SANC.has(d.id)); redraw(); renderRails(); };
 function renderOvl(){ $('ovl').innerHTML = OV.map(o => `<button class="lay" data-o="${o[0]}" aria-pressed="${st.ovl[o[0]]}">${icon(o[2])}${o[1]}</button>`).join(''); }
-$('ovl').onclick = e => { const b = e.target.closest('.lay'); if (!b) return; const k = b.dataset.o; st.ovl[k] = !st.ovl[k]; renderOvl(); if (k === 'sanc') gL.selectAll('path').classed('sanc', d => st.ovl.sanc && SANC.has(d.id)); redraw(); };
+$('ovl').onclick = e => { const b = e.target.closest('.lay'); if (b) toggleOvl(b.dataset.o); };
 $('lays').onclick = e => { const b = e.target.closest('.lay'); if (!b) return; toggleLayer(b.dataset.c); };
 $('allOn').onclick = () => { st.on = st.on.size === Object.keys(CAT).length ? new Set() : new Set(Object.keys(CAT)); render(); };
 const toggleLayer = k => { st.on.has(k) ? st.on.delete(k) : st.on.add(k); render(); };
@@ -367,7 +418,24 @@ $('bCollect').onclick = async () => {
   b.disabled = false; b.innerHTML = icon('i-refresh') + '지금 새로 수집';
 };
 
-function render(fresh){ renderLayers(); renderList(fresh); renderStats(); drawEv(); }
+/* ================= 아이콘 레일 (패널을 접었을 때) ================= */
+function renderRails(){
+  if (!UI.L) $('railL').innerHTML = `<button class="ro" data-open="L" title="왼쪽 패널 펼치기">${icon('i-chev')}</button>` + Object.entries(CAT).map(([k, [n, ic]]) => `<button data-c="${k}" aria-pressed="${st.on.has(k)}" title="${n}" style="--c:${col(k)}">${icon(ic)}</button>`).join('')
+    + `<button data-o="heat" aria-pressed="${st.ovl.heat}" title="밀도 히트맵">${icon('i-heat')}</button>`;
+  if (!UI.R){ const v = vis(), n = s => v.filter(e => e.sev === s).length;
+    $('railR').innerHTML = `<button class="ro" data-open="R" title="오른쪽 패널 펼치기">${icon('i-chev')}</button>`
+      + [[4, 'var(--red)'], [3, '#ff9a3c'], [2, '#f7d046']].map(([s, c]) => `<button class="cnt" data-s="${s}" title="${SEV[s]}" style="--c:${c}"><b class="num">${n(s)}</b><small>${SEV[s]}</small></button>`).join('')
+      + `<button class="cnt" data-s="1" title="${esc(SEV[1])}+"><b class="num">${v.length}</b><small>${icon('i-list')}</small></button>`
+      + `<button data-brief title="상황 브리핑">${icon('i-brief')}</button>`; }
+}
+$('railL').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) setPanel('L', true); else if (b.dataset.c) toggleLayer(b.dataset.c); else if (b.dataset.o) { toggleOvl(b.dataset.o); renderRails(); } };
+$('railR').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.brief != null) return openBrief();
+  if (b.dataset.s) setSev(+b.dataset.s);
+  setPanel('R', true); };
+
+function render(fresh){ renderLayers(); renderList(fresh); renderStats(); drawEv(); renderRails(); }
 const toastBox = $('toast');
 function pushToast(d){ toastBox.prepend(d); while (toastBox.children.length > 4) toastBox.lastChild.remove(); setTimeout(() => d.remove(), 8000); }
 const toast = (e, tag) => { const d = document.createElement('div'); d.innerHTML = `<b>${tag ? esc(tag) + ' · ' : ''}${SEV[e.sev]} · ${esc(CAT[e.cat][0])}</b>${esc(e.title)} — ${esc(e.place || e.country)}`; d.onclick = () => select(e.id, true); pushToast(d); };
@@ -423,7 +491,8 @@ function startSim(){
 }
 
 /* ================= 내보내기 / 링크 ================= */
-function shareUrl(){ const u = new URL(location.href.split('?')[0].split('#')[0]); u.searchParams.set('view', PREF.view); u.searchParams.set('range', st.range); if (st.on.size < Object.keys(CAT).length) u.searchParams.set('layers', [...st.on].join(',')); if (st.minSev > 1) u.searchParams.set('sev', st.minSev); return u.toString(); }
+function shareUrl(ev){ const u = new URL(location.href.split('?')[0].split('#')[0]); if (ev) u.searchParams.set('ev', ev); if (GW_LANG_Q()) u.searchParams.set('lang', GW_LANG_Q()); u.searchParams.set('view', PREF.view); u.searchParams.set('range', st.range); if (st.on.size < Object.keys(CAT).length) u.searchParams.set('layers', [...st.on].join(',')); if (st.minSev > 1) u.searchParams.set('sev', st.minSev); return u.toString(); }
+const GW_LANG_Q = () => (window.GW_I18N && window.GW_I18N.lang !== 'ko') ? window.GW_I18N.lang : '';
 async function copy(text){ try { await navigator.clipboard.writeText(text); return true; } catch(_) { return false; } }
 function download(name, text, type){ try { const url = URL.createObjectURL(new Blob([text], {type})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; } catch(_) { return false; } }
 async function doExport(kind){
@@ -443,9 +512,19 @@ function closePops(){ for (const [b, p] of [['bTheme','popTheme'],['bExport','po
 $('bTheme').onclick = e => { e.stopPropagation(); openPop(e.currentTarget, $('popTheme')); };
 $('bExport').onclick = e => { e.stopPropagation(); $('xmsg').textContent = ''; openPop(e.currentTarget, $('popExport')); };
 document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
-$('popTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.skin){ PREF.skin = b.dataset.skin; } if (b.dataset.pal){ PREF.pal = b.dataset.pal; gE.selectAll('*').remove(); }
+$('popTheme').onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'palGen'){ setColors(genPalette()); toastInfo('색상 스튜디오', '새 색상 팔레트를 만들었습니다'); return; }
+  if (b.id === 'palReset'){ setColors({}); return; }
+  if (b.dataset.acc != null){ PREF.accent = b.dataset.acc; savePref(); applySkin(); renderRails(); drawTL(); drawHist(); return; }
+  if (b.dataset.skin){ PREF.skin = b.dataset.skin; } if (b.dataset.pal){ PREF.pal = b.dataset.pal; PREF.colors = {}; gE.selectAll('*').remove(); }
   savePref(); applySkin(); render(); };
+// 색상 고르기: 고르는 동안(input)은 미리보기, 확정(change)하면 저장
+$('popTheme').addEventListener('input', e => { const t = e.target; if (t.type !== 'color') return;
+  if (t.id === 'accPick'){ document.body.style.setProperty('--cyan', t.value); t.parentElement.style.setProperty('--c', t.value); return; }
+  if (t.dataset.k){ t.previousElementSibling.style.color = t.value; gE.selectAll('g.e').filter(d => d.cat === t.dataset.k).selectAll('circle').attr('fill', function(){ return this.classList.contains('ev') ? t.value : null; }).attr('stroke', function(){ return this.classList.contains('ring') ? t.value : null; }); } });
+$('popTheme').addEventListener('change', e => { const t = e.target; if (t.type !== 'color') return;
+  if (t.id === 'accPick'){ PREF.accent = t.value; savePref(); applySkin(); renderRails(); return; }
+  if (t.dataset.k) setColors({...PREF.colors, [t.dataset.k]: t.value}); });
 $('popExport').onclick = e => { const k = e.target.closest('button')?.dataset.x; if (k) doExport(k); };
 const SKINS = ['night','day','contrast'];
 const cycleSkin = () => { PREF.skin = SKINS[(SKINS.indexOf(PREF.skin) + 1) % 3]; savePref(); applySkin(); toastInfo('화면 테마', {night:'야간 관제',day:'주간',contrast:'고대비'}[PREF.skin]); };
@@ -463,6 +542,7 @@ function commands(){
     ['테마: 야간 관제','i-palette',() => { PREF.skin = 'night'; savePref(); applySkin(); }], ['테마: 주간','i-palette',() => { PREF.skin = 'day'; savePref(); applySkin(); }], ['테마: 고대비','i-palette',() => { PREF.skin = 'contrast'; savePref(); applySkin(); }],
     [`색상: ${PREF.pal === 'std' ? '색각 친화 팔레트로' : '표준 팔레트로'}`,'i-palette',() => { PREF.pal = PREF.pal === 'std' ? 'cb' : 'std'; savePref(); applySkin(); gE.selectAll('*').remove(); render(); }],
     ['관제 모드 시작/종료','i-expand',toggleKiosk,'F'], ['시간 재생','i-play',playReplay,'P'],
+    ['상황 브리핑 열기','i-brief',openBrief,'I'], ['밀도 히트맵 켜기/끄기','i-heat',() => toggleOvl('heat'),'H'], ['색상 팔레트 자동 생성','i-wand',() => setColors(genPalette())], ['이벤트 색상 초기화','i-palette',() => setColors({})],
     ['CSV로 내보내기','i-download',() => doExport('csv')], ['JSON으로 내보내기','i-download',() => doExport('json')], ['현재 화면 링크 복사','i-link',() => doExport('link')],
     ['지금 새로 수집','i-refresh',() => $('bCollect').click()], ['단축키 도움말','i-help',() => openModal('help'),'?'],
     ['왼쪽 패널 접기/펼치기','i-layers',() => setPanel('L', !UI.L),'['], ['오른쪽 패널 접기/펼치기','i-list',() => setPanel('R', !UI.R),']'], ['하단 분석 패널 접기/펼치기','i-chart',() => setPanel('B', !UI.B),'B'],
@@ -513,15 +593,61 @@ $('bKiosk').onclick = toggleKiosk;
 /* ================= 키보드 ================= */
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); $('cmdk').hidden ? openCmd() : closeModal('cmdk'); return; }
-  if (e.key === 'Escape'){ if (!$('cmdk').hidden) closeModal('cmdk'); else if (!$('help').hidden) closeModal('help'); else if (kiosk) toggleKiosk(); else if (st.replay != null) stopReplay(); closePops(); return; }
+  if (e.key === 'Escape'){ if (!$('cmdk').hidden) closeModal('cmdk'); else if (!$('help').hidden) closeModal('help'); else if (!$('brief').hidden) closeModal('brief'); else if (kiosk) toggleKiosk(); else if (st.replay != null) stopReplay(); closePops(); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey || !$('cmdk').hidden) return;
-  const act = {'[':() => setPanel('L', !UI.L), ']':() => setPanel('R', !UI.R), b:() => setPanel('B', !UI.B), g:() => setView(is3d() ? '2d' : '3d'), r:() => setSpin(!PREF.spin), '/':openCmd, '?':() => openModal('help'), f:toggleKiosk, t:cycleSkin, p:playReplay, '1':() => setRange(1), '2':() => setRange(7), '3':() => setRange(30)}[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  const act = {'[':() => setPanel('L', !UI.L), ']':() => setPanel('R', !UI.R), b:() => setPanel('B', !UI.B), g:() => setView(is3d() ? '2d' : '3d'), r:() => setSpin(!PREF.spin), '/':openCmd, '?':() => openModal('help'), f:toggleKiosk, t:cycleSkin, p:playReplay, h:() => toggleOvl('heat'), i:openBrief, '1':() => setRange(1), '2':() => setRange(7), '3':() => setRange(30)}[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (act){ e.preventDefault(); act(); }
 });
 
 /* ================= 사용자 데이터 ================= */
 $('load').onclick = () => { try { const a = JSON.parse($('paste').value); if (!Array.isArray(a)) throw 0; const ok = a.filter(x => CAT[x.cat] && isFinite(x.lat) && isFinite(x.lon)).map(norm); if (!ok.length) throw 0;
   EV = ok; MODE = 'user'; st.live = false; liveLabel(); setRange(30); gE.selectAll('*').remove(); render(); renderSrc(); $('msg').textContent = `${ok.length}건 적용됨`; } catch(_) { $('msg').textContent = '형식을 확인하세요: 위 예시와 같은 JSON 배열이어야 합니다.'; } };
+
+/* ================= 상황 브리핑 (자동 요약) ================= */
+function openBrief(){
+  const v = vis().filter(e => e.sev >= st.minSev), end = tEnd(), span = st.range * 864e5;
+  // 직전 같은 길이 기간과 비교 (수집 창 30일 안에서만 가능)
+  const prev = st.range < 30 ? EV.filter(e => st.on.has(e.cat) && e.sev >= st.minSev && e.t >= end - 2 * span && e.t < end - span).length : null;
+  const diff = prev ? Math.round((v.length - prev) / prev * 100) : null;
+  const byC = {}; v.forEach(e => { if (realC(e.country)) byC[e.country] = (byC[e.country] || 0) + W8[e.sev]; });
+  const topC = Object.entries(byC).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const byK = {}; v.forEach(e => byK[e.cat] = (byK[e.cat] || 0) + 1);
+  const topK = Object.entries(byK).sort((a, b) => b[1] - a[1])[0];
+  const topE = v.filter(e => e.sev >= 3).sort((a, b) => b.sev - a.sev || b.t - a.t).slice(0, 6);
+  const kpi = (lab, val, cls = '') => `<div class="bk ${cls}"><small>${lab}</small><b class="num">${val}</b></div>`;
+  $('briefAt').textContent = `생성 시각 ${kst(Date.now())} KST`;
+  $('briefBody').innerHTML = `<div class="bkpi">${kpi('기간', st.range === 1 ? '24시간' : st.range + '일')}${kpi('표시 이벤트', v.length)}${kpi('심각', v.filter(e => e.sev === 4).length, 'red')}${kpi('경계', v.filter(e => e.sev === 3).length, 'amb')}${kpi('영향 국가', new Set(v.map(e => e.country).filter(realC)).size)}${kpi('직전 기간 대비', diff == null ? '—' : (diff > 0 ? '+' : '') + diff + '%', diff > 0 ? 'red' : '')}</div>
+  <div class="bgrid">
+    <section><h4>주요 심각·경계 이벤트</h4>${topE.length ? `<ol class="blist">${topE.map(e => `<li data-ev="${esc(e.id)}">${icon(CAT[e.cat][1], col(e.cat))}<span><b>${esc(e.title)}</b><small>${esc(e.place || e.country)} · ${ago(e.t)}</small></span><span class="s s${e.sev}">${SEV[e.sev]}</span></li>`).join('')}</ol>` : '<p class="note">해당 없음</p>'}</section>
+    <section><h4>피해 집중 국가</h4>${topC.length ? topC.map(([c, n]) => `<div class="row"><span>${esc(c)}</span><span class="tr"><i style="width:${n / topC[0][1] * 100}%;background:linear-gradient(90deg,#ff9a3c,var(--red))"></i></span><span class="num">${n}</span></div>`).join('') : '<p class="note">해당 없음</p>'}
+      <h4>최다 발생 유형</h4>${topK ? `<p class="bcat">${icon(CAT[topK[0]][1], col(topK[0]))}${CAT[topK[0]][0]} <span class="num">${topK[1]}건</span></p>` : '<p class="note">해당 없음</p>'}
+      <h4>관심 지역 현황</h4>${WATCH.filter(z => z.on).map(z => { const n = v.filter(e => inBox(e, z.box)), s = n.filter(e => e.sev >= z.min).length; return `<div class="wrow"><span>★ ${esc(z.name)}</span><span class="num">${n.length}건</span>${s ? `<span class="s s4">${SEV[z.min]}+ ${s}건</span>` : ''}</div>`; }).join('') || '<p class="note">관심 지역이 없습니다</p>'}
+    </section>
+  </div>`;
+  $('briefBody').querySelectorAll('[data-ev]').forEach(li => li.onclick = () => { closeModal('brief'); select(li.dataset.ev, true); });
+  $('briefMsg').textContent = '';
+  openModal('brief');
+}
+$('bBrief').onclick = openBrief;
+$('briefCopy').onclick = async () => { const t = $('briefH').innerText + ' · ' + $('briefAt').innerText + '\n\n' + $('briefBody').innerText.replace(/\n{2,}/g, '\n') + '\n\n' + shareUrl();
+  $('briefMsg').textContent = (await copy(t)) ? '브리핑을 복사했습니다.' : '복사하지 못했습니다'; };
+$('briefPrint').onclick = () => { document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); };
+
+/* ================= 앱 설치 (PWA) ================= */
+let installEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('bInstall').hidden = false; });
+$('bInstall').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch(_) {} installEv = null; $('bInstall').hidden = true; };
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+addEventListener('offline', () => toastInfo('자동 수집', '오프라인 · 저장된 데이터 표시 중'));
+
+// 공유 링크로 열면 해당 이벤트를 바로 선택 (?ev=...)
+function openSharedEvent(){
+  let id = null; try { id = new URLSearchParams(location.search).get('ev'); } catch(_) {}
+  const e = id && EV.find(x => x.id === id); if (!e) return;
+  if (e.t < Date.now() - st.range * 864e5) setRange(30);
+  if (!st.on.has(e.cat)){ st.on.add(e.cat); render(); }
+  setTimeout(() => select(e.id, true), 300);
+}
 
 /* ================= 시작 ================= */
 applySkin(); renderOvl(); renderWatch(); setSev(st.minSev);
@@ -543,6 +669,7 @@ svg.on('pointerdown.track', () => { st.dragging = true; lastInteract = Date.now(
   const live = await loadEvents(); $('loading').remove();
   if (live){ setInterval(() => { if (st.live && MODE === 'live' && !st.replay) loadEvents(); }, 3 * 60e3); loadStatus(); setInterval(loadStatus, 60e3); loadHist(); setInterval(loadHist, 30 * 60e3); }
   else { startSim(); loadStatus(); drawHist(); }
+  openSharedEvent();
   const news = await loadNews();
   if (news) setInterval(loadNews, 3 * 60e3); else { simNews(); setInterval(() => { if (MODE === 'sim') simNews(); }, 3 * 60e3); }
 })();
