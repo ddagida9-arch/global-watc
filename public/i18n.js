@@ -452,6 +452,7 @@ const mo = new MutationObserver(list => {
     else if (m.type === 'attributes') doAttrs(m.target);
     else m.addedNodes.forEach(walk);
   }
+  if (list.some(m => m.target.closest && m.target.closest('.top') || m.target.parentElement?.closest('.top'))) fit();
 });
 
 /* ================= 언어 선택 UI ================= */
@@ -472,7 +473,7 @@ css.textContent = `
 @media(max-width:1900px){.langbtn .ln{display:none}}
 .num{unicode-bidi:isolate;direction:ltr}
 .top .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-@media(min-width:1181px){.top{flex-wrap:nowrap}.top>*{flex-shrink:0}.top .brand{flex-shrink:1;min-width:170px;overflow:hidden;white-space:nowrap}.top .grow{flex-shrink:1;min-width:0}}`;
+@media(min-width:1181px){.top{flex-wrap:nowrap}.top>*{flex-shrink:0}.top .brand{flex-shrink:1;min-width:170px;overflow:hidden;white-space:nowrap}.top .grow{flex-shrink:1;min-width:0}.top.gw-wrap{flex-wrap:wrap}.top.gw-wrap .langbtn{margin-inline-start:auto}}`;
 document.head.append(css);
 const ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11M8.5 3v2M5.5 5c1 3.6 3.6 6.5 7 8M11.5 5c-1 3.6-3.6 6.5-7 8M13 21l4.5-10L22 21M14.6 17.5h5.8"/></svg>';
 const btn = document.createElement('button');
@@ -491,7 +492,9 @@ btn.onclick = e => { e.stopPropagation(); const open = pop.hidden; pop.hidden = 
 pop.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-l]'); if (b){ setLang(b.dataset.l); pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } };
 document.addEventListener('click', () => { if (!pop.hidden){ pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden){ pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } }, true);
-addEventListener('resize', () => { if (!pop.hidden) place(); });
+let fitQ = 0;
+function fit(){ cancelAnimationFrame(fitQ); fitQ = requestAnimationFrame(() => { const t = document.querySelector('.top'); if (!t) return; t.classList.remove('gw-wrap'); if (t.scrollWidth > t.clientWidth + 1) t.classList.add('gw-wrap'); }); }
+addEventListener('resize', () => { if (!pop.hidden) place(); fit(); });
 
 function setLang(l){
   if (!LANGS.some(x => x[0] === l)) l = 'ko';
@@ -502,6 +505,7 @@ function setLang(l){
   renderBtn();
   walk(document.body);
   window.GW_LANG = l;
+  fit();
 }
 function initial(){
   try { const q = new URLSearchParams(location.search).get('lang'); if (q) return q; } catch(_) {}
