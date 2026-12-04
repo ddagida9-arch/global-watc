@@ -348,7 +348,7 @@ function alertNew(list){
 /* ================= 수집 상태 ================= */
 function renderSrc(){
   const off = s => /미설정/.test(s.error || '');
-  $('srcs').innerHTML = MODE === 'live' ? SRC.map(s => `<li class="${s.ok ? '' : off(s) ? 'off' : 'bad'}"><i></i><span>${esc(s.name)}${s.ok ? '' : `<small>${esc(s.error || '오류')}</small>`}</span><span class="num">${s.ok ? s.count : off(s) ? '꺼짐' : '—'}</span></li>`).join('')
+  $('srcs').innerHTML = MODE === 'live' ? SRC.map(s => `<li class="${s.ok ? '' : off(s) ? 'off' : 'bad'}"><i></i><span>${esc(s.name)}${s.ok ? (s.note ? `<small>${esc(s.note)}</small>` : '') : `<small>${esc(s.error || '오류')}</small>`}</span><span class="num">${s.ok ? s.count : off(s) ? '꺼짐' : '—'}</span></li>`).join('')
     : `<li class="sim"><i></i><span>${MODE === 'user' ? '사용자 데이터' : '시뮬레이션 샘플'}<small>${MODE === 'user' ? '붙여 넣은 JSON' : '수집 서버(/api) 미연결 또는 수신 실패'}</small></span></li>`;
   $('mode').textContent = MODE === 'live' ? `실데이터 · ${hm(Date.now())} 갱신` : MODE === 'user' ? '사용자 데이터' : '시뮬레이션 샘플 데이터';
 }

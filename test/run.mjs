@@ -90,9 +90,27 @@ delete process.env.ACLED_EMAIL; delete process.env.ACLED_PASSWORD;
   };
   const g = await gdacs(30);
   globalThis.fetch = realFetch;
+  assert.ok(!g.note, '실패 없음');
   assert.ok(calls.length > 5, '기간 분할 요청 발생: ' + calls.length);
   assert.equal(g.length, 200, 'GDACS 200건');
   assert.ok(g.slice(0, 10).every(e => e.sev === 3), '주황 경보가 먼저 남는다');
+}
+
+// 2c) 나눈 요청이 실패해도 첫 100건은 남는다
+{
+  const { gdacs } = await import('../lib/events.js');
+  const realFetch = globalThis.fetch; let n = 0;
+  globalThis.fetch = async url => {
+    url = String(url);
+    const type = url.match(/eventlist=(\w+)/)[1];
+    if (type !== 'WF') return Response.json({ features: [] });
+    if (++n > 1) return new Response('busy', { status: 503 });
+    return Response.json({ features: Array.from({ length: 100 }, (_, i) => ({ geometry: { type: 'Point', coordinates: [i, 0] }, properties: { eventtype: 'WF', eventid: i, alertlevel: 'Green', fromdate: new Date().toISOString().slice(0, 19) } })) });
+  };
+  const g = await gdacs(30);
+  globalThis.fetch = realFetch;
+  assert.equal(g.length, 100, '분할 실패 시 원래 100건 유지');
+  assert.match(g.note, /분할 실패/);
 }
 
 // 3) 한 소스 장애 시 나머지는 정상
@@ -125,6 +143,11 @@ assert.ok(!n.items.some(x => x.title === 'no link item'));
   const r2 = await runCollect({ trigger: 'manual' });
   assert.equal(r2.skipped, true, '4분 안의 공개 호출은 건너뜀');
   assert.ok((await getEvents()).events.length > 0, '신선한 스냅샷 재사용');
+  const { save } = await import('../lib/store.js');
+  const old = await load('events'); old.updated = Date.now() - 3600e3; await save('events', old);
+  const t0 = Date.now(); const stale = await getEvents();
+  assert.equal(stale.updated, old.updated, '오래된 스냅샷을 즉시 반환하고 수집은 뒤에서');
+  assert.ok(Date.now() - t0 < 1000);
   const h0 = { days: { '2020-01-01': { total: 9 } } };
   const h = mergeHistory(h0, [{ t: Date.now(), sev: 4, cat: 'eq' }, { t: Date.now(), sev: 1, cat: 'fire' }]);
   assert.equal(h.days['2020-01-01'].total, 9, '오래된 기록 보존');
