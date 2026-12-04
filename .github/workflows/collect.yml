@@ -1,0 +1,22 @@
+# 10분마다 글로벌 데이터 자동 수집 (/api/collect 호출)
+# 저장소 Settings → Secrets and variables → Actions 에서
+#   - Variables: GW_URL (기본값 https://global-watch-rho.vercel.app)
+#   - Secrets:   CRON_SECRET (Vercel 환경변수 CRON_SECRET과 같은 값, 선택)
+name: collect
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger collector
+        env:
+          GW_URL: ${{ vars.GW_URL || 'https://global-watch-rho.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          AUTH=()
+          if [ -n "$CRON_SECRET" ]; then AUTH=(-H "Authorization: Bearer $CRON_SECRET"); fi
+          curl -fsS -X POST "${AUTH[@]}" -H "x-gw-trigger: github-actions" "$GW_URL/api/collect" | head -c 600
