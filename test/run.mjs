@@ -82,6 +82,7 @@ delete process.env.ACLED_EMAIL; delete process.env.ACLED_PASSWORD;
   globalThis.fetch = async url => {
     url = String(url); calls.push(url);
     const type = url.match(/eventlist=(\w+)/)[1], from = Date.parse(url.match(/fromDate=([\d-]+)/)[1]), to = Date.parse(url.match(/toDate=([\d-]+)/)[1]);
+    if (type === 'VO') return new Response('', { status: 200 });
     if (type !== 'WF') return Response.json({ features: [] });
     // 하루 20건씩 산불이 있다고 가정 → 30일 = 600건, 응답은 최대 100건
     const all = [];
